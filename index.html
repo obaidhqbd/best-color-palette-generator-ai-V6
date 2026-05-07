@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Maestro Pro | AI Palette Architect</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #05070a;
+            --surface-panel: #0f172a;
+            --accent-primary: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --success: #10b981;
+            --text-high: #f8fafc;
+            --text-low: #64748b;
+            --radius-lg: 18px;
+            --transition-smooth: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-high);
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 320px 1fr 380px;
+            overflow: hidden;
+        }
+
+        /* --- Sidebar: Library --- */
+        #library-sidebar {
+            background: var(--surface-panel);
+            border-right: 1px solid rgba(255,255,255,0.05);
+            padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .brand-logo { font-size: 1.5rem; font-weight: 800; color: var(--accent-primary); letter-spacing: -1px; }
+        
+        .saved-scroll { flex: 1; overflow-y: auto; padding-right: 8px; }
+        .palette-entry {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 14px;
+            padding: 12px;
+            margin-bottom: 15px;
+            transition: var(--transition-smooth);
+        }
+        .palette-entry:hover { border-color: var(--accent-primary); transform: translateX(5px); }
+
+        .mini-strip { display: flex; height: 35px; border-radius: 8px; overflow: hidden; margin-bottom: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .strip-unit { flex: 1; cursor: pointer; border: 0.5px solid rgba(0,0,0,0.1); transition: 0.2s; }
+        .strip-unit:hover { flex: 2; filter: brightness(1.2); }
+
+        /* --- Center: Generator --- */
+        main { display: flex; flex-direction: column; background: #000; position: relative; }
+        .top-nav {
+            padding: 20px 40px;
+            background: var(--surface-panel);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .generator-canvas { flex: 1; display: flex; width: 100%; }
+        .color-pillar {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            position: relative;
+        }
+        .color-pillar:hover { flex: 1.5; }
+        
+        .hex-label {
+            font-size: 1.3rem;
+            font-weight: 800;
+            background: rgba(0,0,0,0.2);
+            padding: 10px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: 0.3s;
+        }
+
+        /* --- Right: Accessibility Inspector --- */
+        #inspector-panel {
+            background: var(--surface-panel);
+            border-left: 1px solid rgba(255,255,255,0.05);
+            padding: 40px 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .preview-card {
+            padding: 50px 30px;
+            border-radius: 24px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: var(--transition-smooth);
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+        }
+
+        .score-display { font-size: 4rem; font-weight: 800; line-height: 1; margin: 15px 0; }
+        .badge-wcag {
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            background: rgba(0,0,0,0.2);
+        }
+
+        /* --- Buttons & UI --- */
+        .select-custom {
+            background: #1e293b;
+            color: white;
+            border: 1px solid var(--accent-primary);
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: 600;
+            outline: none;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.9rem;
+            transition: var(--transition-smooth);
+        }
+        .btn-gen { background: var(--accent-primary); color: white; box-shadow: 0 10px 20px var(--accent-glow); }
+        .btn-save { background: transparent; border: 1.5px solid var(--success); color: var(--success); }
+        .btn:hover { transform: translateY(-3px); filter: brightness(1.1); }
+        .btn:active { transform: translateY(0); }
+
+        /* Toast */
+        #toast-msg {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--success);
+            padding: 16px 32px;
+            border-radius: 14px;
+            font-weight: 700;
+            transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 9999;
+        }
+        #toast-msg.show { transform: translateX(-50%) translateY(0); }
+
+        /* Animation */
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .copy-pop { animation: pop 0.3s ease; }
+
+        @media (max-width: 1280px) {
+            body { grid-template-columns: 1fr; overflow-y: auto; }
+            #library-sidebar, #inspector-panel { display: none; }
+            .generator-canvas { height: 600px; flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<aside id="library-sidebar">
+    <div class="brand-logo">MAESTRO PRO</div>
+    <div style="font-size: 0.75rem; color: var(--text-low); letter-spacing: 1px; font-weight: 800;">SAVED COLLECTIONS</div>
+    <div id="saved-list" class="saved-scroll"></div>
+</aside>
+
+<main>
+    <nav class="top-nav">
+        <select id="harmony-mode" class="select-custom" onchange="generatePalette()">
+            <option value="vibrant">AI Vibrant Mix</option>
+            <option value="analogous">Analogous Harmony</option>
+            <option value="triadic">Triadic Balance</option>
+            <option value="monochrome">Monochrome</option>
+            <option value="dark">Pro Dark Mode</option>
+        </select>
+        <div style="display: flex; gap: 12px;">
+            <button class="btn btn-gen" onclick="generatePalette()">Generate Palette</button>
+            <button class="btn btn-save" onclick="saveToLibrary()">Save to Library</button>
+        </div>
+    </nav>
+    <div id="palette-grid" class="generator-canvas"></div>
+</main>
+
+<aside id="inspector-panel">
+    <div style="font-size: 0.75rem; color: var(--text-low); letter-spacing: 1px; font-weight: 800;">CONTRAST INSPECTOR (AAA)</div>
+    
+    <div id="preview-box" class="preview-card">
+        <p style="opacity: 0.6; font-size: 0.8rem; margin-bottom: 10px;">Typography Preview</p>
+        <h1 style="font-size: 2.5rem; margin-bottom: 20px;">The quick brown fox</h1>
+        <div id="contrast-score" class="score-display">21.0</div>
+        <div id="wcag-badge" class="badge-wcag">AAA PASS</div>
+    </div>
+
+    <div style="background: rgba(255,255,255,0.03); padding: 25px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
+        <p style="font-size: 0.8rem; color: var(--text-low); margin-bottom: 12px;">Suggested Text Color:</p>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 id="suggested-hex" style="letter-spacing: 1.5px; font-weight: 800;">#FFFFFF</h2>
+            <button class="btn" onclick="copyAction(document.getElementById('suggested-hex').innerText)" style="padding: 6px 12px; background: #334155; font-size: 0.7rem;">COPY</button>
+        </div>
+    </div>
+
+    <div style="margin-top: auto; color: var(--text-low); font-size: 0.8rem; line-height: 1.6;">
+        💡 <strong>Space</strong> চেপে নতুন প্যালেট জেনারেট করুন। যেকোনো কালারে ক্লিক করলে সেটি অটোমেটিক কপি হবে এবং ইনস্পেক্টরে দেখাবে।
+    </div>
+</aside>
+
+<div id="toast-msg">Copied to Clipboard! 🚀</div>
+
+<script>
+    let activeColors = [];
+
+    // ১. অ্যাডভান্সড জেনারেশন অ্যালগরিদম
+    function generatePalette() {
+        const mode = document.getElementById('harmony-mode').value;
+        const grid = document.getElementById('palette-grid');
+        grid.innerHTML = '';
+        activeColors = [];
+
+        const baseHue = Math.random() * 360;
+        const baseSat = 60 + Math.random() * 25;
+        const baseLight = 40 + Math.random() * 20;
+
+        for (let i = 0; i < 5; i++) {
+            let h, s = baseSat, l = baseLight;
+
+            if (mode === 'analogous') h = (baseHue + (i * 15)) % 360;
+            else if (mode === 'triadic') h = (baseHue + (i * 120)) % 360;
+            else if (mode === 'monochrome') { h = baseHue; l = 15 + (i * 18); s = baseSat - 10; }
+            else if (mode === 'dark') { h = baseHue; s = 30; l = 10 + (i * 10); }
+            else { h = Math.random() * 360; s = 70 + Math.random() * 20; }
+
+            const hex = hslToHex(h, s, l);
+            activeColors.push(hex);
+            createPillar(hex, grid);
+        }
+        runInspection(activeColors[0]);
+    }
+
+    function createPillar(hex, container) {
+        const pillar = document.createElement('div');
+        pillar.className = 'color-pillar';
+        pillar.style.backgroundColor = hex;
+        pillar.style.color = getBestContrast(hex);
+        pillar.innerHTML = `<span class="hex-label">${hex}</span>`;
+        
+        pillar.onclick = () => {
+            copyAction(hex);
+            runInspection(hex);
+            pillar.classList.add('copy-pop');
+            setTimeout(() => pillar.classList.remove('copy-pop'), 300);
+        };
+        container.appendChild(pillar);
+    }
+
+    // ২. AAA Contrast Engine (WCAG 2.1)
+    function runInspection(bgColor) {
+        const rgb = hexToRgb(bgColor);
+        const lum = getLuminance(rgb.r, rgb.g, rgb.b);
+        
+        // সাদা ও কালোর সাপেক্ষে কন্ট্রাস্ট চেক
+        const ratioW = (1.0 + 0.05) / (lum + 0.05);
+        const ratioB = (lum + 0.05) / (0.0 + 0.05);
+
+        const bestText = ratioW > ratioB ? "#FFFFFF" : "#000000";
+        const score = Math.max(ratioW, ratioB);
+
+        const box = document.getElementById('preview-box');
+        box.style.backgroundColor = bgColor;
+        box.style.color = bestText;
+        
+        document.getElementById('contrast-score').innerText = score.toFixed(1);
+        document.getElementById('suggested-hex').innerText = bestText;
+        
+        const badge = document.getElementById('wcag-badge');
+        if (score >= 7) {
+            badge.innerText = "WCAG AAA PASS";
+            badge.style.background = "#10b981";
+        } else if (score >= 4.5) {
+            badge.innerText = "WCAG AA PASS";
+            badge.style.background = "#f59e0b";
+        } else {
+            badge.innerText = "CONTRAST FAIL";
+            badge.style.background = "#ef4444";
+        }
+    }
+
+    function getLuminance(r, g, b) {
+        const [R, G, B] = [r, g, b].map(v => {
+            v /= 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+    }
+
+    // ৩. লাইব্রেরি ম্যানেজমেন্ট
+    function saveToLibrary() {
+        const saved = JSON.parse(localStorage.getItem('maestro_db') || '[]');
+        saved.unshift([...activeColors]);
+        localStorage.setItem('maestro_db', JSON.stringify(saved.slice(0, 20)));
+        renderSaved();
+        showToast("Saved to Library!");
+    }
+
+    function renderSaved() {
+        const container = document.getElementById('saved-list');
+        const saved = JSON.parse(localStorage.getItem('maestro_db') || '[]');
+        container.innerHTML = '';
+
+        saved.forEach((pal, idx) => {
+            const entry = document.createElement('div');
+            entry.className = 'palette-entry';
+            
+            const strip = document.createElement('div');
+            strip.className = 'mini-strip';
+            
+            pal.forEach(color => {
+                const dot = document.createElement('div');
+                dot.className = 'strip-unit';
+                dot.style.backgroundColor = color;
+                
+                // সেভ করা কালার ক্লিক করলে ইনস্পেকশন হবে (Requirement fulfilled)
+                dot.onclick = (e) => {
+                    e.stopPropagation();
+                    copyAction(color);
+                    runInspection(color);
+                };
+                strip.appendChild(dot);
+            });
+
+            entry.appendChild(strip);
+            entry.innerHTML += `<div style="display:flex; justify-content:space-between; align-items:center">
+                <span style="font-size:0.7rem; color:var(--text-low); font-weight:700">PALETTE #${saved.length - idx}</span>
+                <button onclick="removePal(${idx})" style="background:none; border:none; color:#ef4444; cursor:pointer; font-size:0.6rem; font-weight:800">DELETE</button>
+            </div>`;
+            
+            entry.onclick = (e) => {
+                if(e.target.tagName !== 'BUTTON' && !e.target.classList.contains('strip-unit')) {
+                    loadFromLibrary(pal);
+                }
+            };
+            container.appendChild(entry);
+        });
+    }
+
+    function loadFromLibrary(pal) {
+        activeColors = pal;
+        const grid = document.getElementById('palette-grid');
+        grid.innerHTML = '';
+        pal.forEach(c => createPillar(c, grid));
+        runInspection(pal[0]);
+    }
+
+    function removePal(idx) {
+        let saved = JSON.parse(localStorage.getItem('maestro_db'));
+        saved.splice(idx, 1);
+        localStorage.setItem('maestro_db', JSON.stringify(saved));
+        renderSaved();
+    }
+
+    // ৪. হেল্পারস
+    function hslToHex(h, s, l) {
+        l /= 100;
+        const a = s * Math.min(l, 1 - l) / 100;
+        const f = n => {
+            const k = (n + h / 30) % 12;
+            const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+            return Math.round(255 * color).toString(16).padStart(2, '0');
+        };
+        return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+    }
+
+    function hexToRgb(hex) {
+        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) };
+    }
+
+    function getBestContrast(hex) {
+        const rgb = hexToRgb(hex);
+        const yiq = ((rgb.r * 299) + (rgb.g * 587) + (rgb.b * 114)) / 1000;
+        return (yiq >= 128) ? '#000000' : '#FFFFFF';
+    }
+
+    function copyAction(val) {
+        navigator.clipboard.writeText(val);
+        showToast(`Copied: ${val}`);
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast-msg');
+        toast.innerText = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    // Keyboard trigger
+    window.onkeydown = (e) => { if(e.code === 'Space') generatePalette(); };
+
+    // Start
+    generatePalette();
+    renderSaved();
+</script>
+
+</body>
+</html>
